@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ricette & Planner</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #f9fafb; }
+    header { padding: 1rem; font-size: 1.2rem; font-weight: bold; background: #fff; border-bottom: 1px solid #ddd; position: sticky; top: 0; z-index: 10; }
+    nav { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #ddd; background: #fff; }
+    nav button { padding: .5rem; border: none; background: none; }
+    nav button.active { background: #eee; }
+    .container { padding: 1rem; margin-bottom: 4rem; }
+    .card { background: #fff; border: 1px solid #ddd; border-radius: .5rem; padding: .5rem; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .btn { padding: .3rem .6rem; border-radius: .3rem; border: 1px solid #aaa; background: #f0f0f0; cursor: pointer; }
+    .btn-primary { background: #3b82f6; color: white; border: none; }
+    input, textarea { width: 100%; padding: .5rem; margin-bottom: .5rem; border: 1px solid #ccc; border-radius: .3rem; }
+  </style>
+</head>
+<body>
+  <header>Ricette & Planner</header>
+  <div id="app" class="container"></div>
+  <nav>
+    <button onclick="setTab('planner')" id="tab-planner" class="active">📅<br><small>Planner</small></button>
+    <button onclick="setTab('recipes')" id="tab-recipes">📖<br><small>Ricette</small></button>
+    <button onclick="setTab('shopping')" id="tab-shopping">🛒<br><small>Spesa</small></button>
+  </nav>
+
+  <script>
+    let recipes = JSON.parse(localStorage.getItem('recipes') || '[]');
+    let planner = JSON.parse(localStorage.getItem('planner') || '{}');
+    let currentTab = 'planner';
+
+    function saveData() {
+      localStorage.setItem('recipes', JSON.stringify(recipes));
+      localStorage.setItem('planner', JSON.stringify(planner));
+    }
+
+    function setTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      render();
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      app.innerHTML = '';
+
+      if (currentTab === 'planner') renderPlanner(app);
+      if (currentTab === 'recipes') renderRecipes(app);
+      if (currentTab === 'shopping') renderShopping(app);
+    }
+
+    function renderPlanner(app) {
+      const today = new Date();
+      const week = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(today);
+        d.setDate(today.getDate() + i);
+        return d;
+      });
+      const slots = ["Colazione", "Pranzo", "Cena"];
+
+      const h2 = document.createElement('h2');
+      h2.textContent = 'Planner Settimanale';
+      app.appendChild(h2);
+
+      week.forEach(d => {
+        const key = d.toISOString().slice(0, 10);
+        const card = document.createElement('div');
+        card.className = 'card';
+        const title = document.createElement('h3');
+        title.textContent = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'short' });
+        card.appendChild(title);
+
+        slots.forEach(s => {
+          const row = document.createElement('div');
+          row.style.display = 'flex';
+          row.style.justifyContent = 'space-between';
+          row.style.alignItems = 'center';
+          row.style.borderBottom = '1px solid #eee';
+          row.style.padding = '.2rem 0';
+
+          const span = document.createElement('span');
+          span.textContent = s;
+
+          const btn = document.createElement('button');
+          btn.className = 'btn';
+          btn.textContent = planner[key]?.[s] ? recipes.find(r => r.id === planner[key][s])?.name : '+';
+          btn.onclick = () => {
+            const name = prompt('Inserisci il nome della ricetta:');
+            if (!name) return;
+            let rec = recipes.find(r => r.name === name);
+            if (!rec) {
+              rec = { id: Date.now(), name, ingredients: [] };
+              recipes.push(rec);
+            }
+            if (!planner[key]) planner[key] = {};
+            planner[key][s] = rec.id;
+            saveData();
+            render();
+          };
+
+          row.appendChild(span);
+          row.appendChild(btn);
+          card.appendChild(row);
+        });
+
+        app.appendChild(card);
+      });
+    }
+
+    function renderRecipes(app) {
+      const h2 = document.createElement('h2');
+      h2.textContent = 'Le mie Ricette';
+      app.appendChild(h2);
+
+      const nameInput = document.createElement('input');
+      nameInput.placeholder = 'Nome ricetta';
+      const ingInput = document.createElement('textarea');
+      ingInput.placeholder = 'Ingredienti (uno per riga)';
+      const addBtn = document.createElement('button');
+      addBtn.textContent = 'Aggiungi Ricetta';
+      addBtn.className = 'btn btn-primary';
+
+      addBtn.onclick = () => {
+        if (!nameInput.value.trim()) return;
+        recipes.push({ id: Date.now(), name: nameInput.value, ingredients: ingInput.value.split('\n') });
+        saveData();
+        nameInput.value = '';
+        ingInput.value = '';
+        render();
+      };
+
+      app.appendChild(nameInput);
+      app.appendChild(ingInput);
+      app.appendChild(addBtn);
+
+      recipes.forEach(r => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const title = document.createElement('h3');
+        title.textContent = r.name;
+        card.appendChild(title);
+        const ul = document.createElement('ul');
+        r.ingredients.forEach(i => {
+          const li = document.createElement('li');
+          li.textContent = i;
+          ul.appendChild(li);
+        });
+        card.appendChild(ul);
+        app.appendChild(card);
+      });
+    }
+
+    function renderShopping(app) {
+      const h2 = document.createElement('h2');
+      h2.textContent = 'Lista Spesa';
+      app.appendChild(h2);
+
+      const selectedIds = Object.values(planner).flatMap(slots => Object.values(slots || {}));
+      const selectedRecipes = recipes.filter(r => selectedIds.includes(r.id));
+      const items = [...new Set(selectedRecipes.flatMap(r => r.ingredients))];
+
+      if (items.length === 0) {
+        const p = document.createElement('p');
+        p.textContent = 'Vuota: aggiungi ricette al planner';
+        p.style.color = '#777';
+        app.appendChild(p);
+      } else {
+        const ul = document.createElement('ul');
+        items.forEach(i => {
+          const li = document.createElement('li');
+          li.textContent = i;
+          ul.appendChild(li);
+        });
+        app.appendChild(ul);
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
